@@ -47,7 +47,7 @@ Description:
   lcurl behaves exactly like standard curl, but enforces that all target URLs
   resolve to loopback or Portless domains:
     - localhost
-    - *.localhost (e.g. my-app.localhost, api.my-app.localhost)
+    - *.localhost (e.g. my-app.localhost, my-app.localhost/api)
     - 127.0.0.0/8 (e.g. 127.0.0.1)
     - [::1] (IPv6 loopback)
     - *.local (Portless LAN mode)
@@ -60,8 +60,8 @@ Examples:
   # GET request to a local Portless app
   ./scripts/lcurl https://my-app.localhost
 
-  # GET request to a sub-endpoint with headers
-  ./scripts/lcurl -i https://api.my-app.localhost/health
+  # GET request to a path-routed sub-endpoint with headers
+  ./scripts/lcurl -i https://my-app.localhost/api/health
 
   # POST JSON to a local service
   ./scripts/lcurl -X POST -H "Content-Type: application/json" \\
@@ -101,7 +101,7 @@ def is_allowed_host(raw_target: str) -> bool:
     if hostname in ("localhost", "localhost.localdomain"):
         return True
 
-    # 2. Subdomains of .localhost (Portless named apps & subdomains)
+    # 2. Single-level and local subdomains of .localhost (Portless named apps)
     if hostname.endswith(".localhost"):
         return True
 

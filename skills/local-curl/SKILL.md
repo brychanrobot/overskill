@@ -20,7 +20,7 @@ It solves two critical challenges in agent-driven development:
 | Target Pattern | Description / Examples |
 | :--- | :--- |
 | `localhost`, `localhost.localdomain` | Standard loopback hostnames |
-| `*.localhost` | Portless base apps (`my-app.localhost`) and subdomains (`api.my-app.localhost`) |
+| `*.localhost` | Portless apps (`my-app.localhost`) and path-based endpoints (`my-app.localhost/api`) |
 | `127.0.0.0/8` | IPv4 loopback address space (e.g. `127.0.0.1`, `127.0.0.2:3000`) |
 | `[::1]` | IPv6 loopback address |
 | `*.local` | Multicast DNS hostnames used in Portless LAN mode |
@@ -64,7 +64,7 @@ Query a local Portless service or dev server:
 ### B. Inspect Response Headers (`-i` or `-I`)
 
 ```bash
-./scripts/lcurl -i https://api.my-app.localhost/health
+./scripts/lcurl -i https://my-app.localhost/api/health
 ```
 
 ### C. Check Status Code Only (Silent Probe)

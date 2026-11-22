@@ -42,9 +42,9 @@ When deployment completes, celebrate and hand off clear, clickable links:
 ## 7. Strictly Forbid `npx` (Only `pnpm dlx`)
 - **Never** execute or advise using `npx`. All one-off CLIs must run via `pnpm dlx` (e.g. `pnpm dlx sv create`, `pnpm dlx vercel whoami`). Installed project tools run via `pnpm <command>`.
 
-## 8. Local Domain Routing with Portless (`.localhost` & Subdomains)
-- Always route local traffic through Portless using the project's base name: `https://<project-name>.localhost`.
-- If a project needs auxiliary endpoints (e.g. API, preview), always use subdomains: `https://<endpoint>.<project-name>.localhost` (e.g. `api.<project-name>.localhost`, `preview.<project-name>.localhost`).
+## 8. Local Domain Routing with Portless (`.localhost` & Path Endpoints)
+- Always route local traffic through Portless using the project's single-level name: `https://<project-name>.localhost` (matching `https://<project-name>.<your-domain.com>` when a Cloudflare Tunnel is active).
+- If a project needs auxiliary endpoints (e.g. API, WebSockets), always route them as path prefixes under that single-level hostname: `https://<project-name>.localhost/<endpoint>` and `https://<project-name>.<your-domain.com>/<endpoint>` (e.g. `https://my-app.localhost/api`, `https://my-app.localhost/ws`). **Never use double subdomains** (`<endpoint>.<project-name>.*`), which break Cloudflare Tunnel Universal SSL (`*.<your-domain.com>`). For a separate standalone preview server running concurrently with dev, use a flat hyphenated name like `<project-name>-preview`.
 - Under RFC 6761, `*.localhost` domains resolve to loopback automatically in all browsers and OS resolvers without editing `/etc/hosts`.
 - Portless automatically assigns free ephemeral ports (4000–4999) under the hood and auto-injects them into `vite dev`, so users never have to configure port numbers or resolve "port already in use" errors.
 - Embed Portless directly into `package.json` (`"dev": "portless run vite dev"` or `"portless": { "name": "<project-name>", "script": "dev:app" }`).

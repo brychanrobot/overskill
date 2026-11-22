@@ -12,7 +12,7 @@ This skill provides an automated, end-to-end orchestration runbook for scaffoldi
 | Layer | Technology | Key Capabilities & Rules |
 | :--- | :--- | :--- |
 | **Toolchain & Runtime** | [`mise`](https://mise.jdx.dev) | User-space toolchain manager in `~/.local/bin`. Pins Node 22+ (`convex@1.49+` dropped Node 20), `pnpm`, `gh`, `portless`. |
-| **Local Proxy & Domains** | [Portless](https://github.com/vercel-labs/portless) | **MANDATORY**: Maps `https://<project-name>.localhost` and subdomains via ephemeral ports without collisions. |
+| **Local Proxy & Domains** | [Portless](https://github.com/vercel-labs/portless) | **MANDATORY**: Maps single-level `https://<project-name>.localhost` (with path-based `/<endpoint>` routes, never double subdomains) via ephemeral ports without collisions. |
 | **Framework & UI** | [SvelteKit](https://svelte.dev) + TypeScript | Modern Svelte 5 runes (`$state`, `$derived`, `$effect`, `Snippet`, `{@render}`), minimal template. |
 | **Build Engine & Bundler** | [Vite](https://vite.dev) (`vite.config.ts`) | Instant HMR dev server, official `@tailwindcss/vite` compiler plugin, Vitest runner, production SSR bundling. |
 | **Styling & Components** | [Tailwind CSS v4](https://tailwindcss.com) + [shadcn-svelte](https://shadcn-svelte.com) | `@tailwindcss/vite`, CSS-first design system, accessible Bits UI primitives, dark-mode ready. |
@@ -26,7 +26,7 @@ This skill provides an automated, end-to-end orchestration runbook for scaffoldi
 ### Non-Negotiable Guardrails
 1. **Node.js 22+ Runtime**: `convex@1.49+` dropped support for Node 20. Strictly enforce Node 22+ across `.mise.toml`, `package.json` (`"engines": { "node": ">=22" }`), and Vercel build settings.
 2. **Strict Package Toolchain**: NEVER invoke `npx`, `npm`, `yarn`, or `bun`. Use ONLY `pnpm dlx <pkg>` for CLI tools and `pnpm <cmd>` for project packages.
-3. **Mandatory Portless Routing**: Local dev servers MUST be served under `https://<project-name>.localhost` (and `https://<endpoint>.<project-name>.localhost` for subdomains) via Portless. Never expose raw localhost ports.
+3. **Mandatory Portless Routing**: Local dev servers MUST be served under `https://<project-name>.localhost` with path-based auxiliary endpoints (`https://<project-name>.localhost/<endpoint>`, matching `https://<project-name>.<your-domain.com>/<endpoint>` on Cloudflare Tunnels). **Never use double subdomains** (`<endpoint>.<project-name>.*`), which break Cloudflare Tunnel Universal SSL (`*.<your-domain.com>`). Never expose raw localhost ports.
 4. **Svelte 5 Runes Only**: Never use deprecated Svelte 4 syntax (`export let`, `$:`, `<slot />`). Use `$state`, `$derived`, `$effect`, and `{@render}` snippets.
 5. **Clerk Context Boundary**: NEVER call `useClerkContext()` inside the `<script>` of root `+layout.svelte`. Delegate client auth bridging to descendant component `src/lib/components/ConvexAuth.svelte` using `setupAuth()`, awaiting `clerkReady` for `initialState`.
 6. **Direct Query Property Access**: In `convex-svelte@0.15.1`, queries are reactive rune objects, NOT stores. NEVER use `$tasks.*` or `$query.*` store syntax. Access properties directly: `tasks.isLoading`, `tasks.data`, `tasks.error`.
@@ -72,7 +72,7 @@ Verbose boilerplate files and deep-dive technical guides are modularized into `t
 | Reference File | Focus | When to Read |
 | :--- | :--- | :--- |
 | [`references/mise.md`](references/mise.md) | Polyglot runtime management | Missing developer tools, PATH setup, or `prefer_offline = true` |
-| [`references/portless.md`](references/portless.md) | Local proxy & domain routing | Portless setup, custom subdomains, Cloudflare Tunnels, Tailscale |
+| [`references/portless.md`](references/portless.md) | Local proxy & domain routing | Portless setup, path-based endpoints, Cloudflare Tunnels, Tailscale |
 | [`references/sveltekit.md`](references/sveltekit.md) | SvelteKit SSR & architecture | Server hooks sequencing, `$convex` alias, load function contracts |
 | [`references/convex.md`](references/convex.md) | Convex database & `convex-svelte` | `convex-svelte@0.15.1`, `convexLoad`, SSR prefetching, Node 22+ |
 | [`references/clerk.md`](references/clerk.md) | Clerk authentication & JWT templates | Context boundaries, `"aud": "convex"` claim, Backend API tokens |
@@ -174,7 +174,7 @@ flowchart LR
    "scripts": {
      "dev": "portless run vite dev",
      "build": "vite build",
-     "preview": "portless preview.<project-name> vite preview",
+     "preview": "portless <project-name>-preview vite preview",
      "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && biome check .",
      "lint": "biome lint .",
      "format": "biome format --write .",

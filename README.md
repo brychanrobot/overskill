@@ -208,12 +208,12 @@ portless service install --tld localhost --tld <your-domain.com>
 ## Local Domain Routing & Remote Access (Portless, Cloudflare Tunnels, Tailscale)
 
 All local development in `overskill` uses [Portless](https://github.com/vercel-labs/portless) (by Vercel Labs) for zero-configuration local domain routing and automatic ephemeral port allocation:
-- **Base Domain**: `https://<project-name>.localhost` (e.g. `https://my-app.localhost`)
-- **Auxiliary Endpoints**: `https://<endpoint>.<project-name>.localhost` (e.g. `https://api.my-app.localhost`, `https://preview.my-app.localhost`)
+- **Base Domain (Single-Level Subdomain)**: `https://<project-name>.localhost` (e.g. `https://my-app.localhost`)
+- **Auxiliary Endpoints (Path-Based)**: `https://<project-name>.localhost/<endpoint>` (e.g. `https://my-app.localhost/api`, `https://my-app.localhost/ws`) — never double subdomains (`<endpoint>.<project-name>.*`), which fail Cloudflare Tunnel Universal SSL (`*.<your-domain.com>`).
 - **RFC 6761 Zero-Configuration Loopback**: Under RFC 6761, `*.localhost` domains natively resolve to `127.0.0.1` and `::1` across all modern browsers and OS networking resolvers. **No `/etc/hosts` editing is required.**
 - **Automatic Ephemeral Port Allocation**: Portless automatically assigns an ephemeral port in the 4000–4999 range and forwards traffic from port 80/443 without manual port assignments or collisions.
 - **Native HTTPS & Isolated Cookies**: Portless issues and trusts local TLS certificates via `portless trust`, ensuring development matches production HTTPS and completely prevents auth session/cookie collisions between projects.
-- **Remote & Multi-Device Access via Cloudflare Tunnels**: Seamlessly route custom domains (`https://<project-name>.<your-domain.com>`) through a wildcard Cloudflare Tunnel (`cloudflared`) and `PORTLESS_TLD` for mobile phone/tablet testing and external webhook delivery without VPN client software or hardcoding private domains.
+- **Remote & Multi-Device Access via Cloudflare Tunnels**: Seamlessly route single-level custom domains (`https://<project-name>.<your-domain.com>`) and path-based endpoints (`https://<project-name>.<your-domain.com>/<endpoint>`) through a wildcard Cloudflare Tunnel (`cloudflared`) and `PORTLESS_TLD` for mobile phone/tablet testing and external webhook delivery without VPN client software or hardcoding private domains.
 - **Private Tailnet Sharing via Tailscale**: Built-in support for `portless <name> --tailscale` and `--funnel` for private team access across authorized tailnet devices.
 
 ---
@@ -253,5 +253,5 @@ overskill/
 3. **Strict Tooling Rules**: Enforce modern, deterministic package managers (strict `pnpm`, **strictly forbidding `npx` in favor of `pnpm dlx`**) and unified toolchains (e.g. `Biome` instead of legacy ESLint/Prettier combinations, and `mise` for toolchain setup in `~/.local/bin`).
 4. **Verifiable Steps**: Provide automated and manual verification commands at every milestone.
 5. **Live Documentation Freshness Protocol**: Mandate that agents actively consult upstream machine-readable agent documentation (`llms.txt`, markdown feeds like `docs.convex.dev/<path>.md`, and official agent skills) rather than relying on stale memory or fixed snippets for fast-moving framework APIs.
-6. **Mandatory Portless Local Routing**: Mandate Portless for local development routing, serving base applications at `https://<project-name>.localhost` and auxiliary endpoints at `https://<endpoint>.<project-name>.localhost` with native HTTPS and automatic ephemeral port management to eliminate port collisions and cookie contention.
+6. **Mandatory Portless Local Routing**: Mandate Portless for local development routing, serving base applications at `https://<project-name>.localhost` and auxiliary endpoints under path prefixes at `https://<project-name>.localhost/<endpoint>` (matching `https://<project-name>.<your-domain.com>/<endpoint>` on Cloudflare Tunnels; never double subdomains) with native HTTPS and automatic ephemeral port management to eliminate port collisions and cookie contention.
 

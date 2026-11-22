@@ -8,10 +8,11 @@ In `overskill`, all local development environments **mandate Portless** for loca
 
 1. **Zero Port Roulette & Automatic Port Allocation**:
    Instead of hardcoding, guessing, or colliding on port numbers (`:5173`, `:5174`, `:3000`), Portless requests a free ephemeral port (4000–4999) from the OS kernel at launch time, sets `$PORT` in the environment, and automatically registers the route.
-2. **Stable, Named `.localhost` URLs**:
+2. **Stable, Named Single-Level URLs with Path-Based Endpoints**:
    Every project receives a predictable, clean URL:
-   - **Base Domain**: `https://<project-name>.localhost`
-   - **Auxiliary Endpoints as Subdomains**: `https://<endpoint>.<project-name>.localhost` (e.g. `https://api.<project-name>.localhost`, `https://preview.<project-name>.localhost`).
+   - **Base Domain**: `https://<project-name>.localhost` (and `https://<project-name>.<your-domain.com>` via Cloudflare Tunnel)
+   - **Auxiliary Endpoints as Path Prefixes**: `https://<project-name>.localhost/<endpoint>` and `https://<project-name>.<your-domain.com>/<endpoint>` (e.g. `https://my-app.localhost/api`, `https://my-app.localhost/ws`, `https://my-app.localhost/health`).
+   - **No Double Subdomains**: Never use multi-level subdomains (`api.<project-name>.*`, `preview.<project-name>.*`). Cloudflare Tunnel Universal SSL only covers single-level wildcards (`*.<your-domain.com>`), so double subdomains fail TLS verification; keeping `.localhost` and tunnel URLs identical under `/<endpoint>` ensures local/remote parity.
 3. **Cookie & LocalStorage Isolation**:
    Browsers scope cookies and `localStorage` by origin (including ports). Hardcoded ports cause authentication sessions (e.g. Clerk, session cookies) from Project A to corrupt or overwrite Project B. Dedicated `.localhost` domains provide isolated cookie jars.
 4. **Native RFC 6761 Loopback**:
@@ -196,7 +197,7 @@ Embed Portless directly into `package.json` so running `pnpm run dev` handles ev
   "name": "my-app",
   "scripts": {
     "dev": "portless run vite dev",
-    "preview": "portless preview.my-app vite preview"
+    "preview": "portless my-app-preview vite preview"
   }
 }
 ```
@@ -225,22 +226,79 @@ When running `pnpm run dev`:
 
 ---
 
-## 5. Subdomains for Auxiliary Endpoints
+## 5. Path-Based Routing for Auxiliary Endpoints (`/<endpoint>`)
 
-For multi-service projects, organize auxiliary services using subdomains:
+Always route auxiliary endpoints under path prefixes on the project's single-level hostname (`https://<project-name>.localhost/<endpoint>` and `https://<project-name>.<your-domain.com>/<endpoint>`), never as double subdomains (`<endpoint>.<project-name>.*`).
+
+> [!IMPORTANT]
+> **Portless Routes Strictly by `Host` Header**:
+> Portless does not route by URL path (passing `my-app/api` strips `/api` and collides with `my-app`). Instead, register the project's single-level hostname once with Portless and dispatch `/<endpoint>` paths behind it using your app framework, Vite's dev proxy, or Caddy.
+
+### Option 1: Built-in Framework Routes (Same Process)
+For full-stack frameworks like SvelteKit, serve endpoints directly from the app (e.g. `src/routes/api/.../+server.ts`):
 
 ```bash
-# Primary web application
 portless run vite dev
-# -> https://my-app.localhost
+# -> https://my-app.localhost/api
+# also -> https://my-app.<your-domain.com>/api
+```
 
-# Backend API server
-portless api.my-app pnpm run start:api
-# -> https://api.my-app.localhost
+### Option 2: Vite `server.proxy` (Separate Backend or WebSocket Process)
+When a separate backend or WebSocket server runs alongside Vite, bind it to an internal loopback port and proxy `/<endpoint>` paths in `vite.config.ts`. Frontend and API share a single origin (zero CORS, shared cookies, valid Cloudflare Tunnel TLS):
 
-# Production build preview
-portless preview.my-app vite preview
-# -> https://preview.my-app.localhost
+```typescript
+// vite.config.ts
+export default defineConfig({
+  plugins: [tailwindcss(), sveltekit()],
+  server: {
+    strictPort: true,
+    allowedHosts: true, // Allow Portless proxy on *.localhost and *.<your-domain.com>
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:8787',
+        changeOrigin: true,
+      },
+      '/ws': {
+        target: 'ws://127.0.0.1:8788',
+        ws: true,
+      },
+    },
+  },
+});
+```
+
+### Option 3: Caddy Path Router Behind Portless (Multi-Service / Non-Vite Projects)
+For polyglot or non-Vite stacks, run Caddy behind Portless listening on `127.0.0.1:{$PORT}` and route path prefixes to internal services:
+
+```caddyfile
+# Caddyfile
+http://127.0.0.1:{$PORT} {
+	handle /api* {
+		reverse_proxy 127.0.0.1:8787
+	}
+	handle /ws* {
+		reverse_proxy 127.0.0.1:8788
+	}
+	handle {
+		reverse_proxy 127.0.0.1:5173
+	}
+}
+```
+*(Use `handle_path /api/*` instead of `handle /api*` if the upstream server expects the `/api` prefix stripped.)*
+
+```bash
+portless run caddy run --config Caddyfile
+# -> https://my-app.localhost/api, https://my-app.localhost/ws, https://my-app.localhost/
+```
+
+### Option 4: Concurrent Standalone Root Apps (e.g. `vite preview`)
+When an independent root-mounted server must run concurrently alongside `dev` without changing `kit.paths.base`, give it a flat single-level hyphenated name instead of a dot-separated double subdomain:
+
+```bash
+# Production build preview running concurrently with dev
+portless my-app-preview vite preview
+# -> https://my-app-preview.localhost
+# also -> https://my-app-preview.<your-domain.com>
 ```
 
 ---
@@ -265,17 +323,24 @@ export default defineConfig({
 
 ---
 
-## 7. Git Worktree Automatic Subdomains
+## 7. Git Worktrees & Avoiding Double Subdomains
 
-If you use `git worktree`, Portless automatically detects the worktree and prepends the branch name as a subdomain:
+When running inside a linked `git worktree`, `portless run` automatically prepends the branch name as a dot-separated subdomain (`<branch>.<project>.localhost` and `<branch>.<project>.<your-domain.com>`), which creates a double subdomain that breaks Cloudflare Tunnel Universal SSL.
+
+Instead, use explicit single-level named mode with a hyphenated name (which skips automatic dot-prefixed worktree detection):
 
 ```bash
 # In linked worktree on branch "feature-ui"
-portless run vite dev
-# -> https://feature-ui.my-app.localhost
+portless my-app-feature-ui vite dev
+# -> https://my-app-feature-ui.localhost
+# also -> https://my-app-feature-ui.<your-domain.com>
 ```
 
-No configuration changes are needed; every worktree runs concurrently without port collisions.
+For cross-service URL lookups in scripts, pass `--no-worktree` to `portless get`:
+
+```bash
+portless get my-app --no-worktree
+```
 
 ---
 
@@ -454,7 +519,7 @@ Because Portless binds port 443 immediately while Vite takes 1–3 seconds to co
 While `.localhost` domains natively resolve on the local machine via RFC 6761, testing applications on mobile devices (smartphones, tablets), sharing preview builds with collaborators, or receiving external webhook deliveries (e.g. Clerk, Stripe, GitHub webhooks) requires remote network exposure.
 
 `overskill` provides two primary strategies for remote and multi-device access, plus standard local-only execution:
-1. **Cloudflare Tunnel with a Custom Domain** (Recommended for seamless multi-device testing without VPN clients, clean vanity subdomains, and public webhook delivery).
+1. **Cloudflare Tunnel with a Custom Domain** (Recommended for seamless multi-device testing without VPN clients, clean single-level vanity subdomains, and public webhook delivery).
 2. **Tailscale Sharing** (Recommended for private tailnet access restricted to authenticated devices).
 3. **Localhost Only (`.localhost`)** (Default for isolated, single-machine development).
 
@@ -465,9 +530,9 @@ While `.localhost` domains natively resolve on the local machine via RFC 6761, t
 
 | Feature | Cloudflare Tunnels (`cloudflared`) | Tailscale (`--tailscale` / `--funnel`) | Localhost (`.localhost`) |
 | :--- | :--- | :--- | :--- |
-| **Domain Format** | `https://<project>.<your-domain.com>` | `https://<node>.<tailnet>.ts.net:<port>` | `https://<project>.localhost` |
+| **Domain Format** | `https://<project>.<your-domain.com>` (+ `/<endpoint>` paths) | `https://<node>.<tailnet>.ts.net:<port>` | `https://<project>.localhost` (+ `/<endpoint>` paths) |
 | **Client Requirement** | Zero client software needed on testing devices (works on iOS, Android, laptops) | Requires Tailscale client installed on every testing device (unless using `--funnel`) | Local machine only |
-| **Subdomain Routing** | Automatic wildcard routing (`*.<your-domain.com>`) via Portless | Dedicated port mappings per app (`443`, `8443`, `8444`) | Automatic wildcard routing (`*.localhost`) |
+| **Subdomain Routing** | Single-level wildcard (`*.<your-domain.com>`) via Portless + path-based endpoints (`/<endpoint>`); **no double subdomains** | Dedicated port mappings per app (`443`, `8443`, `8444`) | Single-level wildcard (`*.localhost`) via Portless + path-based endpoints (`/<endpoint>`); **no double subdomains** |
 | **Webhooks Support** | Native public HTTPS (receives Clerk, Stripe, GitHub webhooks seamlessly) | Supported only with `--funnel` (standard `--tailscale` is private only) | Requires local mock/relay |
 | **Access Control** | Cloudflare Zero Trust (Email One-Time PIN, Google/GitHub SSO, IP allowlist) | Tailscale tailnet ACLs & device authorization | Local loopback only |
 | **Best For** | Multi-device testing, client previews, external webhooks, vanity URLs | Private, restricted team access within a corporate or personal VPN | Standard rapid daily development |
@@ -478,10 +543,14 @@ While `.localhost` domains natively resolve on the local machine via RFC 6761, t
 
 Cloudflare Tunnel (`cloudflared`) establishes a persistent, encrypted, outbound-only connection between your local development machine and Cloudflare's global edge network. No router port-forwarding, static IPs, or dynamic DNS services are required.
 
-When combined with Portless's multi-TLD capabilities (`PORTLESS_TLD`), a single wildcard Cloudflare Tunnel routes all projects and auxiliary subdomains automatically:
+When combined with Portless's multi-TLD capabilities (`PORTLESS_TLD`), a single wildcard Cloudflare Tunnel routes all single-level project hostnames and their path-based endpoints automatically:
 - `https://my-app.<your-domain.com>` -> proxies to local `my-app`
-- `https://api.my-app.<your-domain.com>` -> proxies to local `api.my-app`
-- `https://preview.my-app.<your-domain.com>` -> proxies to local `preview.my-app`
+- `https://my-app.<your-domain.com>/api` -> path-routed to the project's API endpoint (framework route, Vite `server.proxy`, or Caddy)
+- `https://my-app.<your-domain.com>/ws` -> path-routed to the project's WebSocket endpoint
+
+> [!WARNING]
+> **Why Double Subdomains Fail on Cloudflare Tunnels**:
+> Cloudflare's Universal SSL certificate covers only a single wildcard level (`*.<your-domain.com>`). Double subdomains (such as `https://api.my-app.<your-domain.com>` or `https://preview.my-app.<your-domain.com>`) fail TLS handshake (`ERR_SSL_VERSION_OR_CIPHER_MISMATCH`) unless you purchase an Advanced Certificate Manager multi-level cert. Using path prefixes (`/<endpoint>`) on `<project>.<your-domain.com>` and `<project>.localhost` (or flat hyphenated names like `my-app-preview` for concurrent standalone root servers) avoids this completely while keeping local and tunnel URLs identical.
 
 #### Step 1: Install `cloudflared` CLI
 Install `cloudflared` globally using `mise` (recommended) or your system package manager:
@@ -536,7 +605,7 @@ cloudflared tunnel create dev-tunnel
 This generates a unique **Tunnel ID** (UUID) and creates credentials at `~/.cloudflared/<tunnel-uuid>.json`.
 
 #### Step 5: Configure Wildcard DNS Routing
-Route all subdomains under your custom domain directly through your tunnel:
+Route all single-level subdomains under your custom domain directly through your tunnel:
 
 ```bash
 # In Bash/Zsh:
@@ -557,7 +626,7 @@ tunnel: <tunnel-uuid>
 credentials-file: /home/<username>/.cloudflared/<tunnel-uuid>.json
 
 ingress:
-  # Wildcard route for all apps and auxiliary subdomains to Portless HTTPS proxy
+  # Wildcard route for single-level app hostnames to Portless HTTPS proxy (endpoints routed via /<endpoint> paths)
   - hostname: "*.<your-domain.com>"
     service: https://localhost:443
     originRequest:
