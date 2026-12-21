@@ -10,7 +10,8 @@
   "keywords": [
     "sveltekit",
     "convex",
-    "clerk",
+    "better-auth",
+    "resend",
     "tailwind",
     "shadcn",
     "playwright",

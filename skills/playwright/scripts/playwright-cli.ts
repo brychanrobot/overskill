@@ -12,7 +12,7 @@
  * - Arbitrary Playwright Code Execution via `exec` (inline or script file)
  * - Page Health & Console Probing (`probe`)
  * - High-Def Screenshots & Accessibility Tree Snapshots (`screenshot`, `snapshot`)
- * - Clerk Test User Provisioning & Session Persistence (`auth-setup`)
+ * - Better Auth Test User Provisioning & Session Persistence (`auth-setup`)
  */
 
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -281,7 +281,7 @@ ${BOLD}CORE TESTING & DIAGNOSTICS${RESET}
   ${CYAN}fill <url> <sel> <val>${RESET} Smart fill input field with specified value.
   ${CYAN}screenshot <url>${RESET}       Capture high-definition full-page or element screenshot.
   ${CYAN}snapshot <url>${RESET}         Dump structured accessibility tree (headings, buttons, inputs).
-  ${CYAN}auth-setup${RESET}             Provision Clerk test user, print ticket URL, and save storageState.
+  ${CYAN}auth-setup${RESET}             Sign in or register Better Auth test user and save storageState.
 
 ${BOLD}SMART SELECTORS (Auto-Detected)${RESET}
   Plain text:   "Add Task"             (matches button, link, or label with that text)
@@ -307,7 +307,7 @@ ${BOLD}ACTION FLAGS (for 'run')${RESET}
   ${YELLOW}--eval <code>${RESET}          Evaluate JavaScript snippet in page context
 
 ${BOLD}GLOBAL OPTIONS${RESET}
-  ${YELLOW}--auth <path>${RESET}          Path to storageState JSON (e.g. playwright/.clerk/user.json)
+  ${YELLOW}--auth <path>${RESET}          Path to storageState JSON (e.g. playwright/.auth/user.json)
   ${YELLOW}-o, --output <file>${RESET}    Output file path for screenshot
   ${YELLOW}--full-page${RESET}           Capture full scrollable page (default: true for screenshot)
   ${YELLOW}--viewport <WxH>${RESET}      Viewport size in pixels (default: 1280x800)
@@ -1153,132 +1153,82 @@ async function runSnapshot(url: string, args: Record<string, string | boolean>) 
 }
 
 // ============================================================================
-// Command: AUTH-SETUP (Clerk Test User & Ticket Link)
+// Command: AUTH-SETUP (Better Auth Test User & Session Storage)
 // ============================================================================
 async function runAuthSetup(args: Record<string, string | boolean>) {
   loadEnv();
 
-  const secretKey = process.env.CLERK_SECRET_KEY;
-  if (!secretKey) {
-    console.error(`${RED}❌ Error: CLERK_SECRET_KEY is not defined in your environment or .env.local.${RESET}`);
-    console.error('   Please run `pnpm dlx clerk whoami` or define CLERK_SECRET_KEY in .env.local.');
-    process.exit(1);
-  }
-
   const email = (args.email as string) || 'test-agent@example.com';
   const password = (args.password as string) || 'TestPassword123!';
-  const firstName = (args.name as string)?.split(' ')[0] || 'Test';
-  const lastName = (args.name as string)?.split(' ')[1] || 'Agent';
-  const defaultUrl = (args.url as string) || getDefaultUrl();
+  const name = (args.name as string) || 'Test Agent';
+  const baseUrl = ((args.url as string) || getDefaultUrl()).replace(/\/+$/, '');
   const saveSession = Boolean(args['save-session'] || args.s);
   const sessionPath =
     typeof args['save-session'] === 'string'
       ? (args['save-session'] as string)
-      : path.resolve('playwright/.clerk/user.json');
+      : path.resolve('playwright/.auth/user.json');
 
-  const clerkHeaders = {
-    Authorization: `Bearer ${secretKey}`,
-    'Content-Type': 'application/json',
-  };
-
-  console.log(`🔍 Checking if test user '${email}' exists in Clerk...`);
-  let userId: string | null = null;
+  const session = await createSession({});
+  const { browser, page } = session;
 
   try {
-    const searchRes = await fetch(
-      `https://api.clerk.com/v1/users?email_address=${encodeURIComponent(email)}`,
-      { headers: clerkHeaders }
-    );
-    if (searchRes.ok) {
-      const users = (await searchRes.json()) as any[];
-      if (users.length > 0 && users[0]?.id) {
-        userId = users[0].id;
-        console.log(`   Found existing test user: ${userId}`);
-      }
-    }
-  } catch (err) {
-    console.warn(`   Notice: Could not search users: ${String(err)}`);
-  }
+    const context = page.context();
+    const headers = { origin: baseUrl };
 
-  if (!userId) {
-    console.log(`✨ Creating new test user '${email}' in Clerk...`);
-    const createRes = await fetch('https://api.clerk.com/v1/users', {
-      method: 'POST',
-      headers: clerkHeaders,
-      body: JSON.stringify({
-        email_address: [email],
-        first_name: firstName,
-        last_name: lastName,
-        password,
-        skip_password_checks: true,
-        skip_password_requirement: true,
-      }),
+    console.log(`🔍 Checking if test user '${email}' can sign in at ${baseUrl}...`);
+    let authRes = await context.request.post(`${baseUrl}/api/auth/sign-in/email`, {
+      headers,
+      data: { email, password },
     });
 
-    if (!createRes.ok) {
-      const errText = await createRes.text();
-      console.error(`${RED}❌ Failed to create test user: ${createRes.status} ${errText}${RESET}`);
-      process.exit(1);
+    if (!authRes.ok()) {
+      console.log(`✨ Creating new test user '${email}' via /api/auth/sign-up/email...`);
+      authRes = await context.request.post(`${baseUrl}/api/auth/sign-up/email`, {
+        headers,
+        data: { email, password, name },
+      });
     }
 
-    const newUser = (await createRes.json()) as any;
-    userId = newUser.id;
-    console.log(`   Created test user: ${userId}`);
-  }
+    if (!authRes.ok()) {
+      const errText = await authRes.text();
+      console.error(`${RED}❌ Failed to sign in or register test user: ${authRes.status()} ${errText}${RESET}`);
+      process.exitCode = 1;
+      return;
+    }
 
-  console.log(`🔑 Generating 24-hr sign-in ticket token for ${userId}...`);
-  const tokenRes = await fetch('https://api.clerk.com/v1/sign_in_tokens', {
-    method: 'POST',
-    headers: clerkHeaders,
-    body: JSON.stringify({
-      user_id: userId,
-      expires_in_seconds: 86400,
-    }),
-  });
+    const authData = (await authRes.json()) as { user?: { id?: string } };
+    const userId = authData.user?.id || 'unknown';
 
-  if (!tokenRes.ok) {
-    const errText = await tokenRes.text();
-    console.error(`${RED}❌ Failed to create sign-in token: ${tokenRes.status} ${errText}${RESET}`);
-    process.exit(1);
-  }
+    // Hit get-session so Better Auth's Convex plugin also sets the `convex_jwt` cookie.
+    const sessionRes = await context.request.get(`${baseUrl}/api/auth/get-session`, {
+      headers,
+    });
+    if (!sessionRes.ok()) {
+      console.warn(`${YELLOW}⚠️  Warning: /api/auth/get-session returned ${sessionRes.status()}.${RESET}`);
+    }
 
-  const tokenData = (await tokenRes.json()) as any;
-  const ticketToken = tokenData.token;
-  const signInUrl = `${defaultUrl}/sign-in?__clerk_ticket=${ticketToken}`;
-
-  console.log('\n============================================================');
-  console.log(`${GREEN}${BOLD}✅ Clerk Test User Ready!${RESET}`);
-  console.log(`   User ID : ${userId}`);
-  console.log(`   Email   : ${email}`);
-  console.log('------------------------------------------------------------');
-  console.log(`${BOLD}🔗 Single-Use Sign-In Ticket URL:${RESET}`);
-  console.log(`   ${CYAN}${signInUrl}${RESET}`);
-  console.log('------------------------------------------------------------');
-
-  if (saveSession) {
-    try {
-      console.log('🎭 Launching headless browser to capture authenticated session...');
-      const session = await createSession({});
-      const { browser, page } = session;
-
-      await page.goto(signInUrl, { waitUntil: 'networkidle' });
-      await page.waitForTimeout(2000);
-
+    if (saveSession) {
       const stateDir = path.dirname(path.resolve(sessionPath));
       if (!existsSync(stateDir)) mkdirSync(stateDir, { recursive: true });
+      await context.storageState({ path: sessionPath });
+    }
 
-      await page.context().storageState({ path: sessionPath });
-      await browser.close();
-
+    console.log('\n============================================================');
+    console.log(`${GREEN}${BOLD}✅ Better Auth Test User Ready!${RESET}`);
+    console.log(`   User ID  : ${userId}`);
+    console.log(`   Email    : ${email}`);
+    console.log(`   Password : ${password}`);
+    console.log(`   Sign-In  : ${CYAN}${baseUrl}/sign-in${RESET}`);
+    if (saveSession) {
+      console.log('------------------------------------------------------------');
       console.log(`${GREEN}💾 Saved session storageState:${RESET} ${sessionPath}`);
       console.log('   Use in Playwright CLI:');
       console.log(`   ${DIM}--auth ${sessionPath}${RESET}`);
-    } catch (err) {
-      console.warn(`${YELLOW}⚠️  Could not automatically save storageState: ${String(err)}${RESET}`);
     }
+    console.log('============================================================\n');
+  } finally {
+    await browser.close();
   }
-
-  console.log('============================================================\n');
 }
 
 // ============================================================================

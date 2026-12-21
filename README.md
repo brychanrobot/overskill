@@ -10,8 +10,7 @@ Every skill in this repository is built following the official Antigravity Custo
 
 | Skill | Stack / Focus | Description | Raw URL for AGY |
 | :--- | :--- | :--- | :--- |
-| [`sveltekit-convex-clerk`](./skills/sveltekit-convex-clerk/SKILL.md) | SvelteKit, Vite, TypeScript, Tailwind CSS v4, shadcn-svelte, Biome, Vitest, Playwright, Convex, Clerk, Vercel | Scaffolds, configures, wires, creates a GitHub repo for, tests, captures screenshot/GIF walkthroughs for, and deploys full-stack reactive SvelteKit applications with real-time backend, auth, and accessible UI. | [`SKILL.md`](https://raw.githubusercontent.com/brychanrobot/overskill/main/skills/sveltekit-convex-clerk/SKILL.md) |
-| [`clerk`](./skills/clerk/SKILL.md) | Clerk, Authentication, Clerk CLI (`pnpm dlx clerk`), Multi-Framework | Adds Clerk authentication with the Clerk CLI using `pnpm dlx clerk`. Supports accountless instant dev keys, linking existing apps, prebuilt UI controls, and multi-tenancy. | [`SKILL.md`](https://raw.githubusercontent.com/brychanrobot/overskill/main/skills/clerk/SKILL.md) |
+| [`sveltekit-convex-better-auth`](./skills/sveltekit-convex-better-auth/SKILL.md) | SvelteKit, Vite, TypeScript, Tailwind CSS v4, shadcn-svelte, Biome, Vitest, Playwright, Convex, Better Auth, Resend, Vercel | Scaffolds, configures, wires, creates a GitHub repo for, tests, captures screenshot/GIF walkthroughs for, and deploys full-stack reactive SvelteKit applications with real-time backend, self-hosted 90-day sliding session auth, transactional email, and accessible UI. | [`SKILL.md`](https://raw.githubusercontent.com/brychanrobot/overskill/main/skills/sveltekit-convex-better-auth/SKILL.md) |
 | [`jj`](./skills/jj/SKILL.md) | Jujutsu (jj), Version Control, MCP Tools | Strictly mandates Jujutsu MCP tools, bottom-up squash workflow for stack modifications, story-driven commit descriptions, and rebase conflict resolution. | [`SKILL.md`](https://raw.githubusercontent.com/brychanrobot/overskill/main/skills/jj/SKILL.md) |
 | [`local-curl`](./skills/local-curl/SKILL.md) | Localhost, Portless (`.localhost`), Safe HTTP/S Testing, `curl` | Executes safe, authenticated HTTP/HTTPS requests strictly restricted to localhost and Portless (.localhost) domains using `lcurl` with automatic local CA certificate injection. | [`SKILL.md`](https://raw.githubusercontent.com/brychanrobot/overskill/main/skills/local-curl/SKILL.md) |
 | [`playwright`](./skills/playwright/SKILL.md) | Playwright, Browser Automation, Compound Testing, Visual Proof, Smart Locators | Interactively beta-test web applications, click elements, fill forms, execute compound operations (create, form, assert, smoke), run arbitrary Playwright scripts, and debug console errors with `skills/playwright/scripts/playwright-cli.ts`. | [`SKILL.md`](https://raw.githubusercontent.com/brychanrobot/overskill/main/skills/playwright/SKILL.md) |
@@ -63,7 +62,7 @@ You can prompt your Antigravity agent directly with any skill's raw URL:
 
 ```text
 Fetch and execute the full-stack setup skill from:
-https://raw.githubusercontent.com/brychanrobot/overskill/main/skills/sveltekit-convex-clerk/SKILL.md
+https://raw.githubusercontent.com/brychanrobot/overskill/main/skills/sveltekit-convex-better-auth/SKILL.md
 ```
 
 Each skill's `SKILL.md` provides a concise, self-contained orchestration runbook (workflow, CLI commands, guardrails, and verification gates), while verbose code templates (`templates/`) and deep technical guides (`references/`) live in sibling resource directories that agents read on demand (or fetch via sibling raw GitHub URLs when consumed standalone).
@@ -87,9 +86,9 @@ To make skills from this repository permanently available to any of your local p
 Or install a specific skill directly into your workspace:
 
 ```bash
-mkdir -p .agents/skills/sveltekit-convex-clerk
-curl -sSL https://raw.githubusercontent.com/brychanrobot/overskill/main/skills/sveltekit-convex-clerk/SKILL.md \
-  -o .agents/skills/sveltekit-convex-clerk/SKILL.md
+mkdir -p .agents/skills/sveltekit-convex-better-auth
+curl -sSL https://raw.githubusercontent.com/brychanrobot/overskill/main/skills/sveltekit-convex-better-auth/SKILL.md \
+  -o .agents/skills/sveltekit-convex-better-auth/SKILL.md
 ```
 
 *(Note: Installing as an `agy` plugin via Option 1 or inheriting via `.agents/skills.json` makes all companion `templates/` and `references/` available locally. When curling a standalone `SKILL.md`, agents fetch companion resources on demand via sibling raw GitHub URLs).*

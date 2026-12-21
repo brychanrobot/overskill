@@ -1,11 +1,12 @@
 <script lang="ts">
 import { api } from '$convex/_generated/api';
+import { useAuthSession } from '$lib/auth/context.svelte';
 import { useAuth, useMutation } from 'convex-svelte';
-import { SignInButton, SignedIn, SignedOut } from 'svelte-clerk';
 import type { PageData } from './$types';
 
 const { data }: { data: PageData } = $props();
 
+const session = useAuthSession();
 const auth = useAuth();
 const tasks = $derived(data.tasks);
 const createTask = useMutation(api.tasks.create);
@@ -29,17 +30,19 @@ async function handleSubmit(event: SubmitEvent) {
 }
 </script>
 
-<SignedOut>
+{#if !session.isAuthenticated}
   <div class="rounded-xl border border-border bg-card p-12 text-center text-card-foreground shadow-sm max-w-xl mx-auto my-12">
     <h1 class="text-3xl font-extrabold tracking-tight mb-3">Welcome to Your App</h1>
     <p class="text-muted-foreground text-base mb-8">Sign in to start creating and saving your items with instant real-time sync.</p>
-    <SignInButton mode="modal" class="inline-flex items-center justify-center rounded-lg text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-6 py-2 transition-colors cursor-pointer shadow-sm">
+    <button
+      type="button"
+      onclick={() => session.openAuthDialog('sign-in')}
+      class="inline-flex items-center justify-center rounded-lg text-sm font-semibold bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-6 py-2 transition-colors cursor-pointer shadow-sm"
+    >
       Sign In to Get Started
-    </SignInButton>
+    </button>
   </div>
-</SignedOut>
-
-<SignedIn>
+{:else}
   <section class="rounded-xl border border-border bg-card p-6 md:p-8 text-card-foreground shadow-sm">
     <div class="flex items-center justify-between mb-1">
       <h2 class="text-2xl font-bold tracking-tight">Your Saved Items</h2>
@@ -108,4 +111,4 @@ async function handleSubmit(event: SubmitEvent) {
       {/if}
     {/if}
   </section>
-</SignedIn>
+{/if}

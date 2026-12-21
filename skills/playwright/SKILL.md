@@ -1,6 +1,6 @@
 ---
 name: playwright
-description: Interactively beta-test web applications, click elements, fill forms, execute compound operations (create, form, assert, smoke), run arbitrary Playwright scripts, inspect live browser console logs and errors, capture high-definition screenshots, and verify Clerk authentication flows using the bundled Playwright CLI script (skills/playwright/scripts/playwright-cli.ts). Use when testing local dev servers, validating UI workflows, capturing visual proof, or debugging client-side runtime errors.
+description: Interactively beta-test web applications, click elements, fill forms, execute compound operations (create, form, assert, smoke), run arbitrary Playwright scripts, inspect live browser console logs and errors, capture high-definition screenshots, and verify Better Auth authentication flows using the bundled Playwright CLI script (skills/playwright/scripts/playwright-cli.ts). Use when testing local dev servers, validating UI workflows, capturing visual proof, or debugging client-side runtime errors.
 ---
 
 # Ergonomic Browser Automation & Compound Testing (`playwright`)
@@ -159,24 +159,24 @@ node skills/playwright/scripts/playwright-cli.ts exec "
 
 ---
 
-## 4. Authenticated Testing & Test User Accounts (Clerk)
+## 4. Authenticated Testing & Test User Accounts (Better Auth)
 
-When beta-testing pages protected by authentication (e.g. `<SignedIn>` / `<SignedOut>`), bypass bot protection, MFA, and OTP emails using `auth-setup`:
+When beta-testing pages protected by authentication, sign in (or register) a test user against the app's Better Auth endpoints using `auth-setup`:
 
 ```bash
 node skills/playwright/scripts/playwright-cli.ts auth-setup --save-session
 ```
 
 *Under the hood, this command:*
-1. Reads `CLERK_SECRET_KEY` from `.env.local`.
-2. Checks if `test-agent@example.com` exists in Clerk; creates it if missing.
-3. Generates a 24-hour single-use sign-in ticket token via `POST /v1/sign_in_tokens`.
-4. Launches headless Chromium to consume the ticket and saves the authenticated session to `playwright/.clerk/user.json` (`storageState`).
+1. Launches headless Chromium with `ignoreHTTPSErrors: true` (supporting Portless local HTTPS certificates).
+2. Calls `POST /api/auth/sign-in/email` for `test-agent@example.com`, falling back to `POST /api/auth/sign-up/email` if the user does not exist yet.
+3. Calls `GET /api/auth/get-session` so Better Auth's Convex plugin sets the `convex_jwt` cookie alongside the session cookie.
+4. Saves the authenticated session to `playwright/.auth/user.json` (`storageState`).
 
-Now run any compound command pre-authenticated using `--auth`:
+No external secret keys are required. Now run any compound command pre-authenticated using `--auth`:
 ```bash
 node skills/playwright/scripts/playwright-cli.ts create https://my-app.localhost/dashboard \
-  --auth playwright/.clerk/user.json \
+  --auth playwright/.auth/user.json \
   --input "Add a new item..." \
   --value "Protected Task" \
   --submit "Add" \
@@ -198,7 +198,7 @@ node skills/playwright/scripts/playwright-cli.ts create https://my-app.localhost
 | `probe <url>` | Quick console health and runtime exception check |
 | `screenshot <url>` | On-demand full-page visual proof |
 | `snapshot <url>` | Text-based accessibility tree inspection |
-| `auth-setup` | Clerk test user generation & ticket token sign-in |
+| `auth-setup` | Better Auth test user sign-in/sign-up & `storageState` capture |
 
 ---
 

@@ -14,7 +14,7 @@ In `overskill`, all local development environments **mandate Portless** for loca
    - **Auxiliary Endpoints as Path Prefixes**: `https://<project-name>.localhost/<endpoint>` and `https://<project-name>.<your-domain.com>/<endpoint>` (e.g. `https://my-app.localhost/api`, `https://my-app.localhost/ws`, `https://my-app.localhost/health`).
    - **No Double Subdomains**: Never use multi-level subdomains (`api.<project-name>.*`, `preview.<project-name>.*`). Cloudflare Tunnel Universal SSL only covers single-level wildcards (`*.<your-domain.com>`), so double subdomains fail TLS verification; keeping `.localhost` and tunnel URLs identical under `/<endpoint>` ensures local/remote parity.
 3. **Cookie & LocalStorage Isolation**:
-   Browsers scope cookies and `localStorage` by origin (including ports). Hardcoded ports cause authentication sessions (e.g. Clerk, session cookies) from Project A to corrupt or overwrite Project B. Dedicated `.localhost` domains provide isolated cookie jars.
+   Browsers scope cookies and `localStorage` by origin (including ports). Hardcoded ports cause authentication sessions (e.g. Better Auth, session cookies) from Project A to corrupt or overwrite Project B. Dedicated `.localhost` domains provide isolated cookie jars.
 4. **Native RFC 6761 Loopback**:
    Under **RFC 6761**, all domain names ending in `.localhost` automatically resolve to loopback (`127.0.0.1` and `::1`) in modern web browsers and OS network resolvers without modifying `/etc/hosts`.
 5. **Native Automatic HTTPS & HTTP/2**:
@@ -516,7 +516,7 @@ Because Portless binds port 443 immediately while Vite takes 1–3 seconds to co
 
 ## 11. Remote & Multi-Device Access: Cloudflare Tunnels vs. Tailscale
 
-While `.localhost` domains natively resolve on the local machine via RFC 6761, testing applications on mobile devices (smartphones, tablets), sharing preview builds with collaborators, or receiving external webhook deliveries (e.g. Clerk, Stripe, GitHub webhooks) requires remote network exposure.
+While `.localhost` domains natively resolve on the local machine via RFC 6761, testing applications on mobile devices (smartphones, tablets), sharing preview builds with collaborators, or receiving external webhook deliveries (e.g. Stripe, GitHub webhooks) requires remote network exposure.
 
 `overskill` provides two primary strategies for remote and multi-device access, plus standard local-only execution:
 1. **Cloudflare Tunnel with a Custom Domain** (Recommended for seamless multi-device testing without VPN clients, clean single-level vanity subdomains, and public webhook delivery).
@@ -533,7 +533,7 @@ While `.localhost` domains natively resolve on the local machine via RFC 6761, t
 | **Domain Format** | `https://<project>.<your-domain.com>` (+ `/<endpoint>` paths) | `https://<node>.<tailnet>.ts.net:<port>` | `https://<project>.localhost` (+ `/<endpoint>` paths) |
 | **Client Requirement** | Zero client software needed on testing devices (works on iOS, Android, laptops) | Requires Tailscale client installed on every testing device (unless using `--funnel`) | Local machine only |
 | **Subdomain Routing** | Single-level wildcard (`*.<your-domain.com>`) via Portless + path-based endpoints (`/<endpoint>`); **no double subdomains** | Dedicated port mappings per app (`443`, `8443`, `8444`) | Single-level wildcard (`*.localhost`) via Portless + path-based endpoints (`/<endpoint>`); **no double subdomains** |
-| **Webhooks Support** | Native public HTTPS (receives Clerk, Stripe, GitHub webhooks seamlessly) | Supported only with `--funnel` (standard `--tailscale` is private only) | Requires local mock/relay |
+| **Webhooks Support** | Native public HTTPS (receives Stripe, GitHub webhooks seamlessly) | Supported only with `--funnel` (standard `--tailscale` is private only) | Requires local mock/relay |
 | **Access Control** | Cloudflare Zero Trust (Email One-Time PIN, Google/GitHub SSO, IP allowlist) | Tailscale tailnet ACLs & device authorization | Local loopback only |
 | **Best For** | Multi-device testing, client previews, external webhooks, vanity URLs | Private, restricted team access within a corporate or personal VPN | Standard rapid daily development |
 

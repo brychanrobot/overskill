@@ -158,17 +158,17 @@ node skills/playwright/scripts/playwright-cli.ts probe https://<project-name>.lo
 ```
 
 ### B. Authenticated Session Setup
-Provisions a test user and captures authenticated storageState to `playwright/.clerk/user.json`:
+Signs in (or registers) a test user against the app's Better Auth endpoints and saves `storageState` to `playwright/.auth/user.json`:
 ```bash
 node skills/playwright/scripts/playwright-cli.ts auth-setup --save-session
 ```
-*Result*: Provisions `test-agent@example.com`, exchanges the single-use ticket URL (`__clerk_ticket`), and saves session cookies to `playwright/.clerk/user.json`.
+*No external secret keys are required.* It uses Playwright's `browser.newContext({ ignoreHTTPSErrors: true })` so Portless local HTTPS certificates work cleanly.
 
 ### C. Capture High-Definition Visual Proof
 Capture screenshots of protected routes for walkthrough artifacts:
 ```bash
 node skills/playwright/scripts/playwright-cli.ts screenshot https://<project-name>.localhost \
-  --auth playwright/.clerk/user.json \
+  --auth playwright/.auth/user.json \
   -o /home/bryant/.gemini/antigravity/brain/<conversation-id>/dashboard-preview.png
 ```
 
@@ -176,16 +176,15 @@ node skills/playwright/scripts/playwright-cli.ts screenshot https://<project-nam
 
 ## 6. Headless Test User Provisioning (`create-test-user.ts`)
 
-For fully automated, headless testing without captcha, MFA, or manual credential entry, the project provides `templates/create-test-user.ts` (installed into `scripts/create-test-user.ts`).
+For fully automated, headless testing with zero external API keys, the project provides `templates/create-test-user.ts` (installed into `scripts/create-test-user.ts`).
 
 ### How It Works:
-1. **Reads Clerk Credentials**: Loads `CLERK_SECRET_KEY` from `.env.local` or process environment.
-2. **Finds or Creates User**: Calls the Clerk REST API (`POST https://api.clerk.com/v1/users`) with `skip_password_checks: true` and `skip_password_requirement: true` for `test-agent@example.com`.
-3. **Generates Sign-In Ticket Token**: Calls `POST https://api.clerk.com/v1/sign_in_tokens` (valid for 24 hours).
-4. **Constructs 1-Click Sign-In URL**:
-   `https://<project-name>.localhost/sign-in?__clerk_ticket=<ticketToken>`
-5. **Captures `storageState` (`--save-session`)**:
-   When `--save-session` is passed, launches headless Chromium via Playwright, navigates to the ticket URL, allows Clerk to exchange the token and set session cookies, and saves the authenticated state to `playwright/.clerk/user.json`.
+1. **Launches Playwright Request Context**: Uses `chromium.launch({ headless: true })` + `browser.newContext({ ignoreHTTPSErrors: true })` so Portless's local CA cert never fails with Node TLS errors.
+2. **Signs In or Registers**: Sends `POST /api/auth/sign-in/email` (with `origin: baseUrl`). If sign-in fails because the user doesn't exist yet, falls back to `POST /api/auth/sign-up/email`.
+3. **Hydrates Convex JWT Cookie**: Sends `GET /api/auth/get-session` so Better Auth's Convex plugin sets the `convex_jwt` cookie in the browser cookie jar alongside the session cookie.
+4. **Captures `storageState` (`--save-session`)**: Saves cookies to `playwright/.auth/user.json`.
+
+*(If you enable `REQUIRE_EMAIL_VERIFICATION=true` in dev, temporarily omit it for automated test runs or read the verification link printed in the Convex console logs.)*
 
 ### Execution:
 ```bash
@@ -196,14 +195,12 @@ node scripts/create-test-user.ts --save-session
 ### Using in Automated Playwright Tests:
 In `playwright.config.ts` or individual test files:
 ```typescript
-import { test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-test.use({ storageState: 'playwright/.clerk/user.json' });
+test.use({ storageState: 'playwright/.auth/user.json' });
 
 test('authenticated user can view and create tasks', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: /^sign out$/i })).toBeVisible();
+  await expect(page.getByRole('button', { name: /account menu/i })).toBeVisible();
 });
 ```
-
-

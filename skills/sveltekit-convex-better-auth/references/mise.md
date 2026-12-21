@@ -2,7 +2,7 @@
 
 [`mise`](https://mise.jdx.dev) (formerly `rtx`) is a fast, polyglot tool version and environment manager written in Rust. It installs toolchains in user space (`~/.local/share/mise` and `~/.local/bin`) without needing `sudo` or system package manager privileges.
 
-In the `sveltekit-convex-clerk` workflow, `mise` is the recommended mechanism for installing and pinning runtime tools:
+In the `sveltekit-convex-better-auth` workflow, `mise` is the recommended mechanism for installing and pinning runtime tools:
 - **`node`** (Node.js 22+, e.g. 22.x or newer; required by `convex@1.49+` which dropped Node 20)
 - **`pnpm`** (Strict package manager)
 - **`gh`** (GitHub CLI for repository creation and auth)

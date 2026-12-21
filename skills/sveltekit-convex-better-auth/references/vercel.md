@@ -38,17 +38,23 @@ pnpm run test:e2e
 
 ## 3. Convex Production Backend Deployment
 
-Before deploying the frontend application to Vercel, deploy your Convex database schema, functions, and auth config to production:
+Before deploying the frontend application to Vercel, deploy your Convex schema, functions, and Better Auth component to production, then set the production backend environment variables:
 
 ```bash
-# 1. Deploy Convex functions and schema to production
+# 1. Deploy Convex functions, schema, and Better Auth component to production
 pnpm convex deploy
 
-# 2. Configure Clerk Frontend API URL on production Convex deployment
-pnpm convex env set CLERK_FRONTEND_API_URL https://<your-fapi-url>.clerk.accounts.dev --prod
+# 2. Set required Better Auth secrets/origin on production Convex deployment
+pnpm convex env set BETTER_AUTH_SECRET "$(openssl rand -base64 32)" --prod
+pnpm convex env set SITE_URL https://<your-project>.vercel.app --prod
+
+# 3. Optional: configure Resend transactional email (after verifying your custom domain)
+pnpm convex env set RESEND_API_KEY re_xxxxxxxxxxxxxxxxxxxxxxxxxx --prod
+pnpm convex env set RESEND_FROM_EMAIL auth@yourdomain.com --prod
+pnpm convex env set REQUIRE_EMAIL_VERIFICATION true --prod
 ```
 
-This ensures your production database tables, indexes, and JWT authentication rules are live before Vercel serves traffic.
+*(Note: After Vercel assigns your final production domain or custom domain, update `SITE_URL --prod` if it differs from your initial URL. Add any extra preview/custom exact origins via `TRUSTED_ORIGINS`.)*
 
 ---
 
@@ -68,16 +74,13 @@ pnpm vercel --prod --yes
 ```
 
 ### Step 3: Synchronize Production Environment Variables
-Set the exact required production environment variables using the Vercel CLI:
+Set the two public Convex URLs using the Vercel CLI (no auth provider keys are needed on Vercel because auth runs inside Convex):
 ```bash
-# Add Public Convex URL
+# Add Public Convex Cloud URL (ends in .convex.cloud)
 pnpm vercel env add PUBLIC_CONVEX_URL production
 
-# Add Public Clerk Publishable Key
-pnpm vercel env add PUBLIC_CLERK_PUBLISHABLE_KEY production
-
-# Add Clerk Secret Key
-pnpm vercel env add CLERK_SECRET_KEY production
+# Add Public Convex HTTP Actions Site URL (ends in .convex.site)
+pnpm vercel env add PUBLIC_CONVEX_SITE_URL production
 ```
 
 ### Step 4: Trigger Final Production Build

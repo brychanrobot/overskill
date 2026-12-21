@@ -27,9 +27,9 @@ export default defineConfig({
 Your `src/app.css` imports Tailwind and defines the design system tokens used by both Tailwind utility classes and `shadcn-svelte` components.
 
 > [!IMPORTANT]
-> **Preventing Clerk Modal Transparency with Tailwind CSS v4 (`hsl(...)` Wrappers)**:
+> **Tailwind CSS v4 Semantic Color Values (`hsl(...)` Wrappers)**:
 > In Tailwind CSS v4, root design variables like `--card`, `--background`, and `--popover` must be defined as valid, executable CSS color values (e.g. `hsl(0 0% 100%)`) rather than bare color channels (`0 0% 100%`).
-> When `@clerk/ui` applies `style="background-color: var(--card)"`, bare channel values cause the browser to mark the property invalid and fall back to transparent, making modal dialogs and backdrops completely invisible. Wrapping tokens in `hsl(...)` ensures solid, opaque modal dialog rendering.
+> When components or inline styles apply `background-color: var(--card)` or `var(--popover)`, bare channel values cause the browser to mark the property invalid and fall back to transparent, making dialogs, menus, and backdrops invisible. Wrapping tokens in `hsl(...)` ensures solid, opaque rendering across auth dialogs, dropdown menus, and shadcn-svelte components.
 
 ```css
 @import "tailwindcss";
