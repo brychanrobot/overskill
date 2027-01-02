@@ -1,6 +1,6 @@
 ---
 name: jj
-description: Strictly use Jujutsu (jj) for version control via jj MCP tools, follow the bottom-up squash workflow for stack modifications, draft story-driven commit descriptions based solely on diffs, and resolve rebase conflicts. Use whenever inspecting repository state, committing changes, editing a commit stack, or performing version control operations with Jujutsu.
+description: Strictly use Jujutsu (jj) for version control via jj MCP tools, follow the bottom-up squash workflow for stack modifications, draft story-driven commit descriptions based solely on diffs, resolve rebase conflicts, and manage jj workspaces under .workspaces/<name>. Use whenever inspecting repository state, committing changes, editing a commit stack, creating jj workspaces, or performing version control operations with Jujutsu.
 ---
 
 # Jujutsu (`jj`) Version Control & Stack Management
@@ -13,7 +13,7 @@ This skill establishes the comprehensive operating standard for managing reposit
 
 1. **NO GIT**: Never invoke `git` directly unless an operation is demonstrably impossible in both the `jj` MCP tools and shell `jj`.
 2. **PRIORITIZE MCP TOOLS**: Always use the lazy-loaded `jj` MCP tools (`jj_status`, `jj_log`, `jj_diff`, `jj_show`, `jj_describe`, `jj_squash`, `jj_resolve`, `jj_file_show`, `jj_help`).
-3. **SHELL JJ RESTRICTION**: Only invoke `jj` from the shell (`run_command`) for operations not covered by existing MCP tools (e.g. `jj new <commit-id>`, `jj bookmark ...`, `jj git push ...`).
+3. **SHELL JJ RESTRICTION**: Only invoke `jj` from the shell (`run_command`) for operations not covered by existing MCP tools (e.g. `jj new <commit-id>`, `jj workspace ...`, `jj bookmark ...`, `jj git push ...`).
 4. **DISABLE PAGER IN AGENT ENVIRONMENTS**: Background commands running `jj status`, `jj log`, or `jj diff` hang unexpectedly if `less -FRXK` waits for terminal input (`WARNING: terminal is not fully functional`). Always ensure pagination is disabled:
    ```bash
    jj config set --user ui.paginate "never"
@@ -123,7 +123,25 @@ Jujutsu records conflicts directly in revisions. When `jj_status` reports unreso
 
 ---
 
-## 5. Remote Branching & GitHub Push Workflow
+## 5. Workspaces (`jj workspace`)
+
+Always place `jj` workspaces inside a child directory of the repository root at `<repo-root>/.workspaces/<workspace-name>` — never as sibling directories alongside the repo (e.g. `../<repo>-<name>`).
+
+1. **Confirm Ignore Rule First**: Verify `.workspaces/` is ignored (via `~/.config/git/ignore` or the repository's `.gitignore`) before creating a workspace so `jj` does not auto-snapshot the nested workspace into the parent repository's working copy.
+2. **Create Workspace**:
+   ```bash
+   mkdir -p .workspaces
+   jj workspace add --name <workspace-name> --revision <rev> .workspaces/<workspace-name>
+   ```
+3. **Teardown**:
+   ```bash
+   jj workspace forget <workspace-name>
+   rm -rf .workspaces/<workspace-name>
+   ```
+
+---
+
+## 6. Remote Branching & GitHub Push Workflow
 
 Because `jj` does not provide remote network tools in its standard MCP set, execute remote synchronization commands via shell with appropriate permissions:
 
